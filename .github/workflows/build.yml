@@ -6,9 +6,10 @@ on:
       ref:
         description: pika repo ref to build
         default: vast-image
+  push:
+    branches:
+      - main
   pull_request:
-    paths:
-      - .github/workflows/build.yml
 
 permissions: {}
 
@@ -21,8 +22,40 @@ env:
   EXECUTOR_REVISION: b12cd7298248be5fbda58a8c9bca8e19ad3f1789
 
 jobs:
+  lint:
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate workflow YAML and shell blocks
+        run: |
+          ruby -ryaml -e '
+            files = Dir.glob(".github/workflows/*.{yml,yaml}").sort
+            abort "no workflow files found" if files.empty?
+            files.each do |path|
+              data = YAML.safe_load(File.read(path), aliases: true)
+              abort "#{path}: missing jobs mapping" unless data.is_a?(Hash) && data["jobs"].is_a?(Hash)
+              data["jobs"].each do |job_name, job|
+                (job["steps"] || []).each_with_index do |step, idx|
+                  script = step["run"]
+                  next unless script.is_a?(String)
+                  label = "#{path} #{job_name}[#{idx}]"
+                  IO.popen(["bash", "-n"], "w") { |io| io.write(script) }
+                  abort "#{label}: bash -n failed" unless $?.success?
+                  IO.popen(["shellcheck", "-s", "bash", "-"], "w") { |io| io.write(script) }
+                  abort "#{label}: shellcheck failed" unless $?.success?
+                end
+              end
+            end
+          '
+
   source-access:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

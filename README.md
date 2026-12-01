@@ -26,9 +26,10 @@ tags only after the actual-image fixture succeeds. The selected Pika source
 
 The existing helper secret `PIKA_REPO_TOKEN` stays here. It needs Contents read
 and Actions write/read on `0xAndoroid/pika-config` for the pinned release metadata,
-dispatch and status requests. Pull requests run only the metadata-read check;
-that does not prove dispatch permission. No secret is copied
-into the private workflow or passed as a dispatch input.
+dispatch and status requests. Pull requests and pushes to `main` run only the
+metadata-read check against the private repository; that does not prove dispatch
+permission. No secret is copied into the private workflow or passed as a
+dispatch input.
 
 The private executor needs its own prepared source-read credential and write
 access to the image package. Publication uses its publish job's `GITHUB_TOKEN`,
